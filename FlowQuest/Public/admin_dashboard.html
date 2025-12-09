@@ -1,0 +1,271 @@
+<!-- public/admin_dashboard.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="Assets/styles.css">
+</head>
+<body class="dash-shell">
+  <header class="dash-nav">
+    <div>
+      <div class="brand">FlowQuest Admin</div>
+      <div class="muted" id="welcome"></div>
+    </div>
+    <div class="dash-actions">
+      <button type="button" class="btn secondary" id="logout">Logout</button>
+    </div>
+  </header>
+
+  <section class="dash-body">
+    <div class="section" style="grid-column: 1 / -1;">
+      <!-- Tab Navigation -->
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px; border-bottom: 2px solid #f3f4f6;">
+        <button class="tab-btn active" id="requestsTab" onclick="switchTab('requests')" style="padding: 12px 24px; background: none; border: none; border-bottom: 3px solid var(--primary); color: var(--primary); font-weight: 600; cursor: pointer; font-size: 16px;">
+          📋 Requests
+        </button>
+        <button class="tab-btn" id="appointmentsTab" onclick="switchTab('appointments')" style="padding: 12px 24px; background: none; border: none; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; cursor: pointer; font-size: 16px;">
+          📅 Appointments
+        </button>
+      </div>
+
+      <!-- Requests Tab Content -->
+      <div id="requestsContent">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <span style="font-size:24px;">📋</span>
+          <h2 style="margin:0;">All Requests</h2>
+        </div>
+        <p class="muted" style="margin-bottom:20px; margin-top:0;">Review, approve, reject, or schedule appointments for student requests.</p>
+        <div class="table-wrapper">
+          <table class="table" id="requestsTable">
+            <thead>
+              <tr><th>ID</th><th>Title</th><th>Description</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="requestsList"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Appointments Tab Content -->
+      <div id="appointmentsContent" style="display:none;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <span style="font-size:24px;">📅</span>
+          <h2 style="margin:0;">Scheduled Appointments</h2>
+        </div>
+        <p class="muted" style="margin-bottom:20px; margin-top:0;">View and manage all scheduled appointments.</p>
+        <div class="table-wrapper">
+          <table class="table" id="appointmentsTable">
+            <thead>
+              <tr><th>ID</th><th>Request Title</th><th>Student</th><th>Start Date & Time</th><th>End Date & Time</th><th>Location</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="appointmentsList"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<script src="Assets/app.js"></script>
+<script>
+const apiBase = App.apiBase;
+const token = App.requireAuth();
+
+if (token) {
+  // Ensure logout button exists and attach listener
+  const logoutBtn = document.getElementById('logout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      App.logout();
+    });
+  } else {
+    console.error('Logout button not found!');
+  }
+  const user = App.getUser();
+  document.getElementById('welcome').innerText = user.name ? `Signed in as ${user.name}` : '';
+
+  // Tab switching function
+  function switchTab(tab) {
+    const requestsTab = document.getElementById('requestsTab');
+    const appointmentsTab = document.getElementById('appointmentsTab');
+    const requestsContent = document.getElementById('requestsContent');
+    const appointmentsContent = document.getElementById('appointmentsContent');
+    
+    if (tab === 'requests') {
+      requestsTab.classList.add('active');
+      requestsTab.style.borderBottomColor = 'var(--primary)';
+      requestsTab.style.color = 'var(--primary)';
+      appointmentsTab.classList.remove('active');
+      appointmentsTab.style.borderBottomColor = 'transparent';
+      appointmentsTab.style.color = 'var(--muted)';
+      requestsContent.style.display = 'block';
+      appointmentsContent.style.display = 'none';
+    } else {
+      appointmentsTab.classList.add('active');
+      appointmentsTab.style.borderBottomColor = 'var(--primary)';
+      appointmentsTab.style.color = 'var(--primary)';
+      requestsTab.classList.remove('active');
+      requestsTab.style.borderBottomColor = 'transparent';
+      requestsTab.style.color = 'var(--muted)';
+      requestsContent.style.display = 'none';
+      appointmentsContent.style.display = 'block';
+      loadAppointments(); // Load appointments when switching to that tab
+    }
+  }
+
+  async function loadRequests() {
+    const j = await App.fetchJSON(apiBase + '/requests.php');
+    const el = document.getElementById('requestsList'); 
+    el.innerHTML = '';
+    if (Array.isArray(j)) {
+      // Filter out requests that have appointments (they should appear in appointments tab)
+      const requestsWithoutAppointments = j.filter(req => !req.appointment_id);
+      
+      if (requestsWithoutAppointments.length === 0) {
+        el.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:40px; color:var(--muted);">No pending requests</td></tr>';
+        return;
+      }
+      
+      requestsWithoutAppointments.forEach(req=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong style="color:var(--primary);">#${req.id}</strong></td>
+          <td><strong>${req.title}</strong> <span style="color:var(--muted); font-size:12px;">(${req.type || 'N/A'})</span></td>
+          <td style="max-width:300px; overflow:hidden; text-overflow:ellipsis;">${req.description || '<span style="color:var(--muted);">No description</span>'}</td>
+          <td><span class="pill ${req.status}">${req.status}</span></td>
+          <td class="actions-inline">
+            <button class="btn secondary" style="width:auto;padding:8px 12px; font-size:13px;" onclick="approve(${req.id})">✓ Approve </button>
+            <button class="btn secondary" style="width:auto;padding:8px 12px; font-size:13px;" onclick="reject(${req.id})">✗ Reject</button>
+            <button class="btn" style="width:auto;padding:8px 12px; font-size:13px;" onclick="schedule(${req.id})">📅 Schedule</button>
+            <button class="btn danger" style="width:auto;padding:8px 12px; font-size:13px;" onclick="deleteRequest(${req.id})">🗑️ Delete</button>
+          </td>`;
+        el.appendChild(tr);
+      });
+    } else { el.innerHTML = `<tr><td colspan="5">${JSON.stringify(j)}</td></tr>`; }
+  }
+
+  async function loadAppointments() {
+    try {
+      const j = await App.fetchJSON(apiBase + '/appointment.php');
+      const el = document.getElementById('appointmentsList'); 
+      el.innerHTML = '';
+      if (Array.isArray(j) && j.length > 0) {
+        j.forEach(apt=>{
+          const tr = document.createElement('tr');
+          const startDate = apt.start ? new Date(apt.start) : null;
+          const endDate = apt.end ? new Date(apt.end) : null;
+          
+          const formatDateTime = (date) => {
+            if (!date) return 'N/A';
+            return date.toLocaleString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+          };
+          
+          tr.innerHTML = `
+            <td><strong style="color:var(--primary);">#${apt.id}</strong></td>
+            <td><strong>${apt.title || 'N/A'}</strong></td>
+            <td>${apt.student_name || 'N/A'}</td>
+            <td>${formatDateTime(startDate)}</td>
+            <td>${formatDateTime(endDate)}</td>
+            <td>${apt.location || 'BSIT Office'}</td>
+            <td><span class="pill ${apt.status || 'scheduled'}">${apt.status || 'scheduled'}</span></td>
+            <td class="actions-inline">
+              <button class="btn secondary" style="width:auto;padding:8px 12px; font-size:13px;" onclick="deleteAppointment(${apt.id})">🗑️ Delete</button>
+            </td>`;
+          el.appendChild(tr);
+        });
+      } else {
+        el.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:40px; color:var(--muted);">No scheduled appointments</td></tr>';
+      }
+    } catch (err) {
+      const el = document.getElementById('appointmentsList');
+      el.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:40px; color:var(--danger);">Error loading appointments: ${err.message}</td></tr>`;
+    }
+  }
+
+  // Make switchTab globally accessible
+  window.switchTab = switchTab;
+
+  async function approve(id){
+    // Only approve the request, don't schedule
+    try {
+      await App.fetchJSON(apiBase + '/requests.php', {method:'PUT', body: JSON.stringify({id, status:'approved'})});
+      alert('Request approved successfully!');
+      loadRequests();
+    } catch (err) {
+      alert(err.response?.error || err.message || 'Failed to approve request');
+    }
+  }
+  
+  async function reject(id){ 
+    await App.fetchJSON(apiBase + '/requests.php', {method:'PUT', body: JSON.stringify({id, status:'rejected'})}); 
+    loadRequests();
+  }
+  
+  async function schedule(id){
+    const start = prompt('Start (YYYY-MM-DD HH:MM:SS)');
+    const end = prompt('End (YYYY-MM-DD HH:MM:SS)');
+    if (!start || !end) return;
+    try {
+      const res = await App.fetchJSON(apiBase + '/appointment.php', {
+        method:'POST', 
+        body: JSON.stringify({start, end, request_id:id})
+      });
+      alert(res.message || 'Scheduled');
+      loadRequests(); // Reload requests (the scheduled one will disappear from requests tab)
+      loadAppointments(); // Reload appointments (the new appointment will appear)
+    } catch (err) {
+      alert(err.response?.error || err.message || 'Failed to schedule appointment');
+    }
+  }
+
+  async function deleteAppointment(id) {
+    if (!confirm('Are you sure you want to delete this appointment? This action cannot be undone.')) {
+      return;
+    }
+    try {
+      await App.fetchJSON(apiBase + '/appointment.php', {
+        method: 'DELETE',
+        body: JSON.stringify({ id: id })
+      });
+      alert('Appointment deleted successfully!');
+      loadAppointments();
+    } catch (err) {
+      alert(err.response?.error || err.message || 'Failed to delete appointment');
+    }
+  }
+  
+  async function deleteRequest(id) {
+    if (!confirm('Are you sure you want to delete this request? This action cannot be undone.')) {
+      return;
+    }
+    try {
+      await App.fetchJSON(apiBase + '/requests.php', {
+        method: 'DELETE',
+        body: JSON.stringify({ id: id })
+      });
+      loadRequests();
+    } catch (err) {
+      alert(err.response?.error || err.message || 'Failed to delete request');
+    }
+  }
+
+  // Make functions globally accessible for onclick handlers
+  window.approve = approve;
+  window.reject = reject;
+  window.schedule = schedule;
+  window.deleteRequest = deleteRequest;
+  window.deleteAppointment = deleteAppointment;
+
+  // Load requests on page load
+  loadRequests();
+}
+</script>
+</body>
+</html>

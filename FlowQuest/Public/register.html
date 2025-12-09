@@ -1,0 +1,149 @@
+<!-- public/register.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Register - FlowQuest</title>
+  <link rel="stylesheet" href="Assets/styles.css">
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1 class="title">🎉 Create your account</h1>
+      <p class="muted">Register to submit and track your requests.</p>
+      <form id="reg">
+        <label> Name</label>
+        <input class="field" id="name" required placeholder="Your full name">
+
+        <label> Email</label>
+        <input class="field" id="email" type="email" required placeholder="you@example.com">
+
+        <label> Password</label>
+        <div style="position: relative;">
+          <input class="field" id="password" type="password" required placeholder="••••••••" style="padding-right: 45px;">
+          <button type="button" id="togglePassword" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--muted); font-size: 18px; padding: 4px 8px; transition: all 0.2s;" title="Show/Hide Password">👁️</button>
+        </div>
+
+        <label> Confirm Password</label>
+        <div style="position: relative;">
+          <input class="field" id="confirmPassword" type="password" required placeholder="••••••••" style="padding-right: 45px;">
+          <button type="button" id="toggleConfirmPassword" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--muted); font-size: 18px; padding: 4px 8px; transition: all 0.2s;" title="Show/Hide Password">👁️</button>
+        </div>
+
+        <label> Student ID </label>
+        <input class="field" id="student_id" required placeholder="2025-12345">
+
+        <button class="btn" type="submit" id="registerBtn">
+          <span id="registerBtnText">✨ Create Account</span>
+          <span id="registerBtnLoader" class="loading" style="display: none;"></span>
+        </button>
+      </form>
+      <p class="muted" style="margin-top:20px; text-align: center;">Already have an account? <a href="index.html" style="font-weight: 600;">Login here</a></p>
+      <div class="msg" id="msg"></div>
+    </div>
+  </main>
+  <script>
+    // Toggle password visibility
+    const togglePassword = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('password');
+    if (togglePassword && passwordInput) {
+      togglePassword.addEventListener('click', () => {
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+        togglePassword.textContent = type === 'password' ? '👁️' : '🙈';
+      });
+    }
+    
+    // Toggle confirm password visibility
+    const toggleConfirmPassword = document.getElementById('toggleConfirmPassword');
+    const confirmPasswordInput = document.getElementById('confirmPassword');
+    if (toggleConfirmPassword && confirmPasswordInput) {
+      toggleConfirmPassword.addEventListener('click', () => {
+        const type = confirmPasswordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        confirmPasswordInput.setAttribute('type', type);
+        toggleConfirmPassword.textContent = type === 'password' ? '👁️' : '🙈';
+      });
+    }
+    
+    const apiBase = '../api';
+    const msgEl = document.getElementById('msg');
+    
+    document.getElementById('reg').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      
+      const registerBtn = document.getElementById('registerBtn');
+      const registerBtnText = document.getElementById('registerBtnText');
+      const registerBtnLoader = document.getElementById('registerBtnLoader');
+      
+      // Validate passwords match
+      if (password !== confirmPassword) {
+        msgEl.innerText = '❌ Passwords do not match!';
+        msgEl.className = 'msg error';
+        document.getElementById('confirmPassword').focus();
+        return;
+      }
+      
+      // Validate password length
+      if (password.length < 6) {
+        msgEl.innerText = '❌ Password must be at least 6 characters long!';
+        msgEl.className = 'msg error';
+        document.getElementById('password').focus();
+        return;
+      }
+      
+      // Validate student ID is provided
+      const studentId = document.getElementById('student_id').value.trim();
+      if (!studentId) {
+        msgEl.innerText = '❌ Student ID is required!';
+        msgEl.className = 'msg error';
+        document.getElementById('student_id').focus();
+        return;
+      }
+      
+      // Show loading state
+      registerBtn.disabled = true;
+      registerBtnText.style.display = 'none';
+      registerBtnLoader.style.display = 'inline-block';
+      msgEl.innerText = '';
+      msgEl.className = 'msg';
+      
+      const body = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        password: password,
+        student_id: document.getElementById('student_id').value
+      };
+      
+      try {
+        const r = await fetch(apiBase + '/register.php', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+        });
+        const j = await r.json();
+        
+        // Reset button state
+        registerBtn.disabled = false;
+        registerBtnText.style.display = 'inline';
+        registerBtnLoader.style.display = 'none';
+        
+        if (r.ok) {
+          msgEl.innerText = '✅ ' + j.message;
+          msgEl.className = 'msg success';
+          setTimeout(()=> location.href='index.html', 1500);
+        } else {
+          msgEl.innerText = '❌ ' + (j.error || 'Registration failed');
+          msgEl.className = 'msg error';
+        }
+      } catch (error) {
+        registerBtn.disabled = false;
+        registerBtnText.style.display = 'inline';
+        registerBtnLoader.style.display = 'none';
+        msgEl.innerText = '❌ Registration failed: ' + error.message;
+        msgEl.className = 'msg error';
+      }
+    });
+  </script>
+</body>
+</html>

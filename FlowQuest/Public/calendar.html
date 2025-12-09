@@ -1,0 +1,517 @@
+<!-- public/calendar.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Calendar - FlowQuest</title>
+  <link rel="stylesheet" href="Assets/styles.css">
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/main.min.css" rel="stylesheet">
+  <style>
+    #calendar {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    .fc-toolbar-title {
+      font-weight: 700 !important;
+      font-size: 24px !important;
+    }
+    .fc-button {
+      background: var(--gradient) !important;
+      border: none !important;
+      border-radius: 8px !important;
+      padding: 8px 16px !important;
+      font-weight: 600 !important;
+    }
+    .fc-button:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+    .fc-event {
+      border-radius: 6px !important;
+      padding: 4px 6px !important;
+      cursor: pointer;
+      border: none !important;
+    }
+    .fc-dayGridMonth-view .fc-event {
+      min-height: 50px;
+    }
+    .fc-timeGridWeek-view .fc-event,
+    .fc-timeGridDay-view .fc-event {
+      padding: 6px 8px !important;
+      font-size: 12px;
+    }
+    .fc-event-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .fc-event-time {
+      font-size: 10px;
+      opacity: 0.9;
+      margin-bottom: 2px;
+    }
+    .fc-event-location {
+      font-size: 9px;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+    .fc-event-status {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    /* Appointment Details Modal */
+    .appointment-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+    }
+    .appointment-modal.active {
+      display: flex;
+    }
+    .appointment-modal-content {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      max-width: 500px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      animation: modalSlideIn 0.3s ease-out;
+    }
+    @keyframes modalSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .appointment-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #f3f4f6;
+    }
+    .appointment-modal-header h3 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .appointment-modal-close {
+      background: none;
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      color: var(--muted);
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .appointment-modal-close:hover {
+      background: #f3f4f6;
+      color: var(--text);
+    }
+    .appointment-detail-item {
+      margin-bottom: 16px;
+      padding: 12px;
+      background: #f9fafb;
+      border-radius: 10px;
+      border-left: 3px solid var(--primary);
+    }
+    .appointment-detail-item strong {
+      display: block;
+      color: var(--text);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+    .appointment-detail-item .value {
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .appointment-status-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    .appointment-status-badge.scheduled {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .appointment-status-badge.completed {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .appointment-status-badge.cancelled {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body class="dash-shell">
+  <header class="dash-nav">
+    <div>
+      <div class="brand">📅 FlowQuest Calendar</div>
+      <div class="muted" id="welcome"></div>
+    </div>
+    <div class="dash-actions">
+      <a class="btn secondary" style="width:auto" href="user_dashboard.html">← Back to Dashboard</a>
+      <button type="button" class="btn secondary" style="width:auto" id="logout">Logout</button>
+    </div>
+  </header>
+
+  <section class="dash-body">
+    <div class="section" style="grid-column: 1 / -1;">
+      <h2>📅 Your Appointments</h2>
+      <p class="muted" style="margin-bottom: 20px;">View all your scheduled appointments and requests.</p>
+      <div id="calendar"></div>
+    </div>
+  </section>
+
+  <!-- Appointment Details Modal -->
+  <div id="appointmentModal" class="appointment-modal">
+    <div class="appointment-modal-content">
+      <div class="appointment-modal-header">
+        <h3>📅 <span id="modalTitle">Appointment Details</span></h3>
+        <button class="appointment-modal-close" onclick="closeAppointmentModal()">&times;</button>
+      </div>
+      <div id="modalContent">
+        <!-- Content will be populated by JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <script src="Assets/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/main.min.js"></script>
+  <script>
+    const apiBase = App.apiBase;
+    const token = App.requireAuth();
+    
+    if (token) {
+      // Logout button
+      const logoutBtn = document.getElementById('logout');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          App.logout();
+        });
+      }
+      
+      // Welcome message
+      const user = App.getUser();
+      document.getElementById('welcome').innerText = user.name ? `Welcome, ${user.name}` : '';
+      
+      // Initialize calendar
+      document.addEventListener('DOMContentLoaded', async function(){
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+          initialView: 'dayGridMonth',
+          headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+          },
+          height: 'auto',
+          events: async function(info, successCallback, failureCallback) {
+            try {
+              // Fetch appointments between range
+              const from = info.startStr;
+              const to = info.endStr;
+              const data = await App.fetchJSON(
+                apiBase + '/appointment.php?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)
+              );
+              
+              const events = (data || []).map(a => {
+                // Create a more descriptive title
+                let eventTitle = a.title || ('Appointment #' + a.id);
+                if (a.location) {
+                  eventTitle += ' @ ' + a.location;
+                }
+                
+                return {
+                  id: a.id,
+                  title: eventTitle,
+                  start: a.start,
+                  end: a.end,
+                  backgroundColor: a.status === 'completed' ? '#10b981' : a.status === 'cancelled' ? '#ef4444' : '#4f46e5',
+                  borderColor: a.status === 'completed' ? '#059669' : a.status === 'cancelled' ? '#dc2626' : '#4338ca',
+                  extendedProps: { 
+                    request_id: a.request_id,
+                    request_title: a.title,
+                    location: a.location || 'Not specified',
+                    status: a.status || 'scheduled',
+                    created_by: a.created_by_name || 'Unknown',
+                    description: a.description || '',
+                    raw_data: a // Store full data for detailed view
+                  }
+                };
+              });
+              
+              successCallback(events);
+            } catch (error) {
+              console.error('Failed to load calendar events:', error);
+              failureCallback(error);
+            }
+          },
+          eventContent: function(arg) {
+            const event = arg.event;
+            const props = event.extendedProps;
+            const startDate = event.start ? new Date(event.start) : null;
+            const endDate = event.end ? new Date(event.end) : null;
+            
+            // Format date
+            const formatDate = (date) => {
+              if (!date) return '';
+              return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+              });
+            };
+            
+            // Format time
+            const formatTime = (date) => {
+              if (!date) return '';
+              return date.toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+              });
+            };
+            
+            const formattedDate = formatDate(startDate);
+            const startTime = formatTime(startDate);
+            const endTime = formatTime(endDate);
+            const title = props.request_title || `Appointment #${event.id}`;
+            const location = props.location || '';
+            const status = props.status || 'scheduled';
+            
+            // Status indicator color
+            let statusColor = '#4f46e5'; // scheduled (blue)
+            if (status === 'completed') statusColor = '#10b981'; // green
+            if (status === 'cancelled') statusColor = '#ef4444'; // red
+            
+            // Create custom HTML for event
+            const eventEl = document.createElement('div');
+            eventEl.style.cssText = 'padding: 6px 8px; line-height: 1.4;';
+            
+            // Different layout for month vs week/day views
+            if (arg.view.type === 'dayGridMonth') {
+              // Month view - show date, times prominently
+              eventEl.innerHTML = `
+                <div style="display: flex; flex-direction: column; gap: 3px;">
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <span class="fc-event-status" style="background: ${statusColor}; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;"></span>
+                    <div class="fc-event-title" style="font-weight: 700; font-size: 11px; color: rgba(255,255,255,1);">${title}</div>
+                  </div>
+                  <div style="font-size: 10px; color: rgba(255,255,255,0.95); font-weight: 500; margin-left: 12px;">
+                    📅 ${formattedDate}
+                  </div>
+                  <div style="font-size: 10px; color: rgba(255,255,255,0.95); font-weight: 500; margin-left: 12px;">
+                    🕐 ${startTime} - ${endTime}
+                  </div>
+                  ${location ? `<div style="font-size: 9px; color: rgba(255,255,255,0.85); margin-left: 12px; margin-top: 2px;">📍 ${location}</div>` : ''}
+                </div>
+              `;
+            } else {
+              // Week/Day view - more detailed with date
+              eventEl.innerHTML = `
+                <div style="padding: 4px;">
+                  <div style="display: flex; align-items: center; gap: 4px; margin-bottom: 4px;">
+                    <span class="fc-event-status" style="background: ${statusColor}; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;"></span>
+                    <div class="fc-event-title" style="font-weight: 700; font-size: 13px; color: rgba(255,255,255,1);">${title}</div>
+                  </div>
+                  <div style="font-size: 11px; color: rgba(255,255,255,0.95); font-weight: 500; margin-bottom: 3px; margin-left: 12px;">
+                    📅 ${formattedDate}
+                  </div>
+                  <div style="font-size: 11px; color: rgba(255,255,255,0.95); font-weight: 500; margin-bottom: 3px; margin-left: 12px;">
+                    🕐 Start: ${startTime}
+                  </div>
+                  <div style="font-size: 11px; color: rgba(255,255,255,0.95); font-weight: 500; margin-bottom: 3px; margin-left: 12px;">
+                    🕐 End: ${endTime}
+                  </div>
+                  ${location ? `<div style="font-size: 10px; color: rgba(255,255,255,0.9); margin-left: 12px; margin-top: 3px;">📍 ${location}</div>` : ''}
+                  <div style="font-size: 10px; color: rgba(255,255,255,0.85); margin-left: 12px; margin-top: 3px; text-transform: capitalize; font-weight: 500;">Status: ${status}</div>
+                </div>
+              `;
+            }
+            
+            return { domNodes: [eventEl] };
+          },
+          eventClick: function(info) {
+            showAppointmentDetails(info.event);
+          }
+        });
+        
+        calendar.render();
+      });
+      
+      // Appointment Modal Functions
+      function showAppointmentDetails(event) {
+        const props = event.extendedProps;
+        const rawData = props.raw_data || {};
+        
+        // Format dates
+        const startDate = event.start ? new Date(event.start) : null;
+        const endDate = event.end ? new Date(event.end) : null;
+        
+        const formatDateTime = (date) => {
+          if (!date) return 'N/A';
+          return date.toLocaleString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        };
+        
+        const formatTime = (date) => {
+          if (!date) return 'N/A';
+          return date.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        };
+        
+        const formatDate = (date) => {
+          if (!date) return 'N/A';
+          return date.toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+        };
+        
+        // Calculate duration
+        let duration = 'N/A';
+        if (startDate && endDate) {
+          const diffMs = endDate - startDate;
+          const diffMins = Math.floor(diffMs / 60000);
+          const hours = Math.floor(diffMins / 60);
+          const mins = diffMins % 60;
+          if (hours > 0) {
+            duration = `${hours} hour${hours > 1 ? 's' : ''} ${mins > 0 ? mins + ' minute' + (mins > 1 ? 's' : '') : ''}`;
+          } else {
+            duration = `${mins} minute${mins > 1 ? 's' : ''}`;
+          }
+        }
+        
+        // Build modal content
+        const modalTitle = document.getElementById('modalTitle');
+        const modalContent = document.getElementById('modalContent');
+        
+        modalTitle.textContent = props.request_title || `Appointment #${event.id}`;
+        
+        modalContent.innerHTML = `
+          <div class="appointment-detail-item">
+            <strong>Status</strong>
+            <span class="value">
+              <span class="appointment-status-badge ${props.status || 'scheduled'}">${props.status || 'scheduled'}</span>
+            </span>
+          </div>
+          
+          <div class="appointment-detail-item">
+            <strong>📅 Date</strong>
+            <span class="value">${formatDate(startDate)}</span>
+          </div>
+          
+          <div class="appointment-detail-item">
+            <strong>🕐 Start Time</strong>
+            <span class="value">${formatDateTime(startDate)}</span>
+          </div>
+          
+          <div class="appointment-detail-item">
+            <strong>🕐 End Time</strong>
+            <span class="value">${formatDateTime(endDate)}</span>
+          </div>
+          
+          <div class="appointment-detail-item">
+            <strong>⏱️ Duration</strong>
+            <span class="value">${duration}</span>
+          </div>
+          
+          <div class="appointment-detail-item">
+            <strong>📍 Location</strong>
+            <span class="value">${props.location || 'Not specified'}</span>
+          </div>
+          
+          ${props.created_by ? `
+          <div class="appointment-detail-item">
+            <strong>👤 Scheduled By</strong>
+            <span class="value">${props.created_by}</span>
+          </div>
+          ` : ''}
+          
+          ${props.request_id ? `
+          <div class="appointment-detail-item">
+            <strong>🔗 Request ID</strong>
+            <span class="value">#${props.request_id}</span>
+          </div>
+          ` : ''}
+          
+          ${props.description ? `
+          <div class="appointment-detail-item">
+            <strong>📝 Description</strong>
+            <span class="value">${props.description}</span>
+          </div>
+          ` : ''}
+        `;
+        
+        // Show modal
+        document.getElementById('appointmentModal').classList.add('active');
+      }
+      
+      function closeAppointmentModal() {
+        document.getElementById('appointmentModal').classList.remove('active');
+      }
+      
+      // Close modal when clicking outside
+      document.addEventListener('click', function(e) {
+        const modal = document.getElementById('appointmentModal');
+        if (e.target === modal) {
+          closeAppointmentModal();
+        }
+      });
+      
+      // Make functions globally accessible
+      window.closeAppointmentModal = closeAppointmentModal;
+    }
+  </script>
+</body>
+</html>
